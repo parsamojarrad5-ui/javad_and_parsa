@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>بازی علوم — نسخه نئونی کامل</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  min-height:100vh;
+  font-family:system-ui;
+  background:#020617;
+  color:#e5e7eb;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:20px;
+  overflow-x:hidden;
+  position:relative;
+  transition:0.3s ease;
+}
+
+/* حالت روشن */
+body.light{
+  background:#f1f5f9;
+  color:#0f172a;
+}
+
+/* بوم نودها */
+#bgCanvas{
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:-2;
+}
+.overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.45);
+  z-index:-1;
+}
+
+/* دکمه‌های نئونی */
+.neon-btn{
+  padding:10px 20px;
+  border-radius:999px;
+  border:2px solid #38bdf8;
+  background:rgba(15,23,42,0.8);
+  color:#38bdf8;
+  cursor:pointer;
+  font-size:15px;
+  transition:0.2s ease;
+  box-shadow:0 0 12px #38bdf8;
+}
+.neon-btn:hover{
+  transform:scale(1.05);
+  box-shadow:0 0 22px #38bdf8;
+}
+
+/* کارت‌ها */
+.card{
+  width:min(900px,95vw);
+  background:rgba(15,23,42,0.9);
+  border-radius:18px;
+  padding:20px;
+  border:1px solid rgba(148,163,184,0.4);
+  box-shadow:0 20px 40px rgba(0,0,0,0.6);
+  backdrop-filter:blur(12px);
+  margin-bottom:20px;
+  transition:0.3s ease;
+}
+body.light .card{
+  background:white;
+  color:#0f172a;
+}
+
+/* تستی وسط‌چین */
+#gameBox{text-align:center;}
+.question{
+  font-size:18px;
+  margin-bottom:14px;
+  font-weight:600;
+}
+.options{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+}
+.opt{
+  width:80%;
+  padding:10px;
+  border-radius:999px;
+  border:2px solid #38bdf8;
+  background:rgba(15,23,42,0.8);
+  color:#38bdf8;
+  cursor:pointer;
+  font-size:15px;
+  transition:0.2s ease;
+  box-shadow:0 0 12px #38bdf8;
+}
+.opt:hover{
+  transform:scale(1.05);
+  box-shadow:0 0 22px #38bdf8;
+}
+.opt.correct{
+  background:#16a34a;
+  border-color:#22c55e;
+  color:white;
+  box-shadow:0 0 22px #22c55e;
+}
+.opt.wrong{
+  background:#b91c1c;
+  border-color:#ef4444;
+  color:white;
+  box-shadow:0 0 22px #ef4444;
+}
+
+.status{
+  margin-top:8px;
+  color:#fbbf24;
+  min-height:20px;
+}
+
+/* تشریحی */
+.qa-item{
+  background:rgba(15,23,42,0.8);
+  border:1px solid rgba(148,163,184,0.4);
+  padding:12px;
+  border-radius:12px;
+  margin-bottom:10px;
+}
+.qa-input{
+  width:100%;
+  padding:8px;
+  border-radius:8px;
+  border:1px solid rgba(148,163,184,0.4);
+  background:#0f172a;
+  color:white;
+  margin-bottom:6px;
+}
+.qa-toggle{
+  padding:6px 12px;
+  border-radius:999px;
+  border:2px solid #38bdf8;
+  background:rgba(15,23,42,0.8);
+  color:#38bdf8;
+  cursor:pointer;
+  transition:0.2s ease;
+  box-shadow:0 0 12px #38bdf8;
+}
+.qa-toggle:hover{
+  transform:scale(1.05);
+  box-shadow:0 0 22px #38bdf8;
+}
+.qa-a{
+  display:none;
+  margin-top:6px;
+  color:#d1d5db;
+}
+
+/* تایمر */
+#timerBox{
+  font-size:20px;
+  margin-bottom:10px;
+  color:#fbbf24;
+  text-shadow:0 0 10px #fbbf24;
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="overlay"></div>
+
+<div style="display:flex; gap:10px; margin-bottom:20px;">
+  <button id="timerOff" class="neon-btn">⏹️ بدون تایمر</button>
+  <button id="timerOn" class="neon-btn">⏱️ با تایمر</button>
+  <button id="themeToggle" class="neon-btn">🌗 حالت روشن/تاریک</button>
+</div>
+
+<div id="timerBox"></div>
+
+<div class="card">
+  <div id="gameBox"></div>
+</div>
+
+<div class="card">
+  <h3 style="margin-bottom:10px;">سوالات تشریحی</h3>
+  <div id="qaList"></div>
+</div>
+<script>
+/* ------------------ نودهای نئونی رنگی ------------------ */
+const canvas = document.getElementById("bgCanvas");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+const nodes = [];
+const COUNT = 120;
+const MAX_DIST = 170;
+
+for(let i=0;i<COUNT;i++){
+  nodes.push({
+    x:Math.random()*innerWidth,
+    y:Math.random()*innerHeight,
+    dx:(Math.random()-.5)*.4,
+    dy:(Math.random()-.5)*.4,
+    r:3+Math.random()*3,
+    p:Math.random()*6.28
+  });
+}
+
+const palette = [
+  [255,99,132],
+  [129,140,248],
+  [56,189,248],
+  [45,212,191],
+  [250,204,21],
+  [244,114,182],
+  [96,165,250]
+];
+
+let t = 0;
+function lerp(a,b,f){return a+(b-a)*f;}
+function rainbow(f){
+  const n = palette.length;
+  const p = f*n;
+  const i = Math.floor(p)%n;
+  const j = (i+1)%n;
+  const ff = p - Math.floor(p);
+  const c1 = palette[i], c2 = palette[j];
+  return {
+    r:Math.round(lerp(c1[0],c2[0],ff)),
+    g:Math.round(lerp(c1[1],c2[1],ff)),
+    b:Math.round(lerp(c1[2],c2[2],ff))
+  };
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  t += 0.0015;
+  if(t>1) t = 0;
+
+  const col = rainbow(t);
+
+  for(let i=0;i<nodes.length;i++){
+    for(let j=i+1;j<nodes.length;j++){
+      const a = nodes[i], b = nodes[j];
+      const d = Math.hypot(a.x-b.x, a.y-b.y);
+      if(d < MAX_DIST){
+        ctx.strokeStyle = `rgba(${col.r},${col.g},${col.b},${1-d/MAX_DIST})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(a.x,a.y);
+        ctx.lineTo(b.x,b.y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  for(let n of nodes){
+    n.x += n.dx;
+    n.y += n.dy;
+
+    if(n.x<0||n.x>innerWidth) n.dx *= -1;
+    if(n.y<0||n.y>innerHeight) n.dy *= -1;
+
+    n.p += 0.03;
+    const r = n.r * (0.6 + 0.4*Math.sin(n.p));
+
+    const g = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,r*4);
+    g.addColorStop(0,`rgba(${col.r},${col.g},${col.b},1)`);
+    g.addColorStop(.5,`rgba(${col.r},${col.g},${col.b},.7)`);
+    g.addColorStop(1,"transparent");
+
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(n.x,n.y,r,0,6.28);
+    ctx.fill();
+  }
+
+  requestAnimationFrame(draw);
+}
+draw();
+
+/* ------------------ صداها ------------------ */
+let clickSound  = new Audio("data:audio/mp3;base64,SUQzAwAAAAAAF1RTU0UAAAAPAAAA...");
+let correctSound= new Audio("data:audio/mp3;base64,SUQzAwAAAAAAF1RTU0UAAAAPAAAA...");
+let wrongSound  = new Audio("data:audio/mp3;base64,SUQzAwAAAAAAF1RTU0UAAAAPAAAA...");
+
+document.body.addEventListener("click", ()=>{
+  clickSound.play().catch(()=>{});
+},{once:true});
+
+/* ------------------ حالت روشن/تاریک ------------------ */
+document.getElementById("themeToggle").onclick = ()=>{
+  document.body.classList.toggle("light");
+  clickSound.play();
+};
+
+/* ------------------ تایمر ------------------ */
+let useTimer = false;
+let timeLeft = 10;
+let timerInterval = null;
+
+function startTimer(){
+  if(!useTimer) return;
+  timeLeft = 10;
+  const box = document.getElementById("timerBox");
+  box.style.display = "block";
+  box.textContent = "⏱️ زمان: " + timeLeft;
+
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+    box.textContent = "⏱️ زمان: " + timeLeft;
+    if(timeLeft <= 0){
+      clearInterval(timerInterval);
+      autoFail();
+    }
+  },1000);
+}
+
+function stopTimer(){
+  clearInterval(timerInterval);
+  document.getElementById("timerBox").style.display = "none";
+}
+
+document.getElementById("timerOn").onclick = ()=>{
+  useTimer = true;
+  clickSound.play();
+};
+document.getElementById("timerOff").onclick = ()=>{
+  useTimer = false;
+  stopTimer();
+  clickSound.play();
+};
+
+/* ------------------ سوالات تستی ------------------ */
+const mcq = [
+  {q:"هاگ از نظر وظیفه شبیه چیست؟", a:"دانه", o:["سلول تخم","سلول ماده","جوانه","دانه"]},
+  {q:"سلول ۴۶ کروموزومی → بعد از میتوز و میوز؟", a:"۴۶ و ۲۳", o:["۴۶ و ۴۶","۲۳ و ۲۳","۹۲ و ۴۶","۴۶ و ۲۳"]},
+  {q:"کدام ویژگی موجودات زنده است؟", a:"تولید مثل", o:["فتوسنتز","تولید مثل","نداشتن حرکت","نداشتن تنفس"]},
+  {q:"کدام تولید مثل غیرجنسی است؟", a:"جوانه زدن", o:["لقاح","جوانه زدن","تشکیل سلول تخم","ترکیب گامت‌ها"]},
+  {q:"بند ناف چه می‌کند؟", a:"انتقال مواد مغذی و اکسیژن", o:["تنظیم دما","انتقال مواد مغذی و اکسیژن","محافظت","تولید گامت"]},
+  {q:"کدام گزینه یک تغییر شیمیایی است؟", a:"سوختن چوب", o:["ذوب یخ","تبخیر آب","سوختن چوب","خرد شدن سنگ"]},
+  {q:"کدام مورد یک مخلوط همگن است؟", a:"آب نمک", o:["شن و ماسه","آب و روغن","آب نمک","براده آهن و گوگرد"]},
+  {q:"کدام نیرو باعث سقوط اجسام می‌شود؟", a:"گرانش", o:["اصطکاک","مغناطیس","الکتریسیته","گرانش"]},
+  {q:"کدام یک منبع انرژی تجدیدپذیر است؟", a:"خورشید", o:["نفت","گاز","زغال سنگ","خورشید"]},
+  {q:"کدام یک سلول گیاهی دارد ولی سلول جانوری ندارد؟", a:"دیواره سلولی", o:["هسته","میتوکندری","غشا","دیواره سلولی"]}
+];
+
+let qi = 0;
+let score = 0;
+const gameBox = document.getElementById("gameBox");
+
+function autoFail(){
+  const q = mcq[qi];
+  const btns = [...document.querySelectorAll(".opt")];
+  const right = btns.find(b => b.textContent.trim() === q.a.trim());
+  if(right){
+    wrongSound.play();
+    right.classList.add("correct");
+  }
+  setTimeout(()=>{
+    qi++;
+    renderQ();
+  },900);
+}
+
+function renderQ(){
+  stopTimer();
+  if(qi >= mcq.length){
+    endGame();
+    return;
+  }
+  if(useTimer) startTimer();
+
+  const q = mcq[qi];
+  gameBox.innerHTML = `
+    <div class="question">${q.q}</div>
+    <div class="options">
+      ${q.o.map(opt => `<button class="opt">${opt}</button>`).join("")}
+    </div>
+    <div class="status" id="status"></div>
+  `;
+
+  const btns = [...document.querySelectorAll(".opt")];
+  const status = document.getElementById("status");
+
+  btns.forEach(btn=>{
+    btn.onclick = ()=>{
+      clickSound.play();
+      btns.forEach(b=>b.disabled = true);
+
+      const correct = btn.textContent.trim() === q.a.trim();
+      const rightBtn = btns.find(b => b.textContent.trim() === q.a.trim());
+
+      if(correct){
+        btn.classList.add("correct");
+        score += 10;
+        correctSound.play();
+        status.textContent = "آفرین! درست بود.";
+      }else{
+        btn.classList.add("wrong");
+        if(rightBtn) rightBtn.classList.add("correct");
+        wrongSound.play();
+        status.textContent = "اشتباه! جواب درست: " + q.a;
+      }
+
+      setTimeout(()=>{
+        qi++;
+        renderQ();
+      },900);
+    };
+  });
+}
+
+function endGame(){
+  stopTimer();
+  gameBox.innerHTML = `
+    <h3>🎉 آزمون تمام شد!</h3>
+    <p>امتیاز نهایی: ${score}</p>
+    <button class="neon-btn" onclick="restartGame()">شروع دوباره</button>
+  `;
+}
+
+function restartGame(){
+  qi = 0;
+  score = 0;
+  renderQ();
+}
+
+renderQ();
+/* ------------------ سوالات تشریحی ------------------ */
+const qaData = [
+  {
+    q:"چند ویژگی موجودات زنده را نام ببرید.",
+    a:"تنفس، تغذیه، رشد، تولید مثل، پاسخ به محرک‌ها، دفع مواد زائد."
+  },
+  {
+    q:"تولید مثل غیرجنسی را تعریف کنید.",
+    a:"تولید مثل بدون دخالت گامت نر و ماده؛ مانند جوانه‌زنی، هاگ‌زایی، دونیم شدن."
+  },
+  {
+    q:"مثال‌هایی از تولید مثل غیرجنسی را بنویسید.",
+    a:"جوانه‌زنی در هیدرا، هاگ‌زایی در کپک‌ها، دونیم شدن در آمیب."
+  },
+  {
+    q:"مدل سلول و تشکیل سلول‌های جدید چیست؟",
+    a:"سلول‌ها از تقسیم سلول‌های قبلی به‌وجود می‌آیند؛ این فرایند میتوز نام دارد."
+  },
+  {
+    q:"انتقال مواد مغذی و اکسیژن از مادر به جنین چرا مهم است؟",
+    a:"برای رشد جنین، تأمین انرژی، ساخت سلول‌ها و دفع مواد زائد ضروری است."
+  },
+  {
+    q:"چرا میتوز برای بدن مهم است؟",
+    a:"برای رشد، ترمیم بافت‌ها، جایگزینی سلول‌های فرسوده و حفظ تعداد کروموزوم‌ها."
+  },
+  {
+    q:"فتوسنتز چیست؟",
+    a:"فرایندی که گیاهان با استفاده از نور خورشید، آب و دی‌اکسیدکربن، گلوکز تولید می‌کنند."
+  },
+  {
+    q:"چرا تنفس سلولی برای بدن ضروری است؟",
+    a:"زیرا انرژی لازم برای فعالیت سلول‌ها را از تجزیه گلوکز آزاد می‌کند."
+  },
+  {
+    q:"تفاوت سلول گیاهی و جانوری چیست؟",
+    a:"سلول گیاهی دیواره سلولی و کلروپلاست دارد؛ سلول جانوری ندارد."
+  },
+  {
+    q:"چرا خون در بدن باید دائماً در گردش باشد؟",
+    a:"برای رساندن اکسیژن و مواد غذایی به سلول‌ها و انتقال مواد زائد به اندام‌های دفعی."
+  }
+];
+
+const qaList = document.getElementById("qaList");
+qaList.innerHTML = qaData.map((item, i)=>`
+  <div class="qa-item">
+    <div class="qa-q">${i+1}. ${item.q}</div>
+    <input class="qa-input" placeholder="پاسخ خودت را بنویس...">
+    <button class="qa-toggle" data-i="${i}">نمایش پاسخ</button>
+    <div class="qa-a" id="qa-${i}">${item.a}</div>
+  </div>
+`).join("");
+
+qaList.addEventListener("click", e=>{
+  const btn = e.target.closest(".qa-toggle");
+  if(!btn) return;
+  clickSound.play();
+  const id = btn.dataset.i;
+  const ans = document.getElementById("qa-"+id);
+  const isOpen = ans.style.display === "block";
+  ans.style.display = isOpen ? "none" : "block";
+  btn.textContent = isOpen ? "نمایش پاسخ" : "مخفی کردن";
+});
+</script>
+
+</body>
+</html>
